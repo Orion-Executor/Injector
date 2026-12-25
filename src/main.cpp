@@ -1,0 +1,186 @@
+#include <Windows.h>
+#include <conio.h>
+#include <cstdio>
+#include <cstdlib>
+#include <algorithm>
+#include <chrono>
+#include <numeric>
+#include <random>
+#include <string>
+#include <vector>
+
+#include "patches.h"
+#include "process.h"
+#include "memory.h"
+#include "shellcode.h"
+#include "inject.h"
+#include "external.h"
+
+#define TARGET_EXE "RobloxPlayerBeta.exe"
+#define TARGET_DLL "RobloxPlayerBeta.dll"
+#define MODULE_DLL "Module.dll"
+
+namespace
+{
+struct Rgb
+{
+    int r;
+    int g;
+    int b;
+};
+
+bool g_console = false;
+bool g_color = false;
+
+struct Palette
+{
+    const char* reset = "";
+    const char* dim = "";
+    const char* green = "";
+    const char* red = "";
+    const char* yellow = "";
+    const char* white = "";
+} P;
+
+void InitConsole()
+{
+    HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
+    DWORD mode = 0;
+    g_console = GetConsoleMode(out, &mode) != 0;
+    SetConsoleOutputCP(CP_UTF8);
+    SetConsoleTitleA("Orion");
+
+    if (g_console && SetConsoleMode(out, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING))
+    {
+        g_color = true;
+        P.reset = "\x1b[0m";
+        P.dim = "\x1b[38;2;112;112;128m";
+        P.green = "\x1b[38;2;120;225;165m";
+        P.red = "\x1b[38;2;255;120;130m";
+        P.yellow = "\x1b[38;2;255;205;120m";
+        P.white = "\x1b[38;2;238;238;245m";
+    }
+}
+
+void PrintHeader()
+{
+    const char* word = "ORION";
+    const Rgb from{ 176, 138, 255 };
+    const Rgb to{ 104, 190, 255 };
+
+    printf("\n  ");
+    for (int i = 0; i < 5; ++i)
+    {
+        if (g_color)
+        {
+            const float t = i / 4.0f;
+            const int r = static_cast<int>(from.r + (to.r - from.r) * t);
+            const int g = static_cast<int>(from.g + (to.g - from.g) * t);
+            const int b = static_cast<int>(from.b + (to.b - from.b) * t);
+            printf("\x1b[1m\x1b[38;2;%d;%d;%dm%c%s", r, g, b, word[i], P.reset);
+            if (i < 4)
+                printf(" ");
+        }
+        else
+        {
+            putchar(word[i]);
+        }
+    }
+    printf("\n  %s────────────────────────────%s\n\n", P.dim, P.reset);
+}
+
+void Row(const char* mark, const char* mark_color, const char* label, const char* value)
+{
+    printf("  %s%s%s  %s%-8s%s  %s%s%s\n", mark_color, mark, P.reset, P.dim, label, P.reset, P.white, value, P.reset);
+}
+
+void Pause()
+{
+    if (!g_console)
+        return;
+    printf("\n  %sPress any key to exit%s", P.dim, P.reset);
+    fflush(stdout);
+    (void)_getch();
+    printf("\n");
+}
+
+[[noreturn]] void Fail(const char* message)
+{
+    Row("✗", P.red, "Error", message);
+    Pause();
+    exit(1);
+}
+} // namespace
+
+int main(int argc, char** argv)
+{
+    InitConsole();
+    PrintHeader();
+
+    DWORD pid = argc > 1 ? (DWORD)strtoul(argv[1], nullptr, 10) : find_process(TARGET_EXE);
+    const char* module_dll = (argc > 2 && argv[2] && argv[2][0]) ? argv[2] : MODULE_DLL;
+
+    if (!pid)
+        Fail("Roblox is not running");
+
+    Row("✓", P.green, "Process", ("RobloxPlayerBeta (" + std::to_string(pid) + ")").c_str());
+
+    HANDLE process = OpenProcess(PROCESS_ALL_ACCESS & ~PROCESS_TERMINATE, FALSE, pid);
+    if (!process)
+        Fail("Could not open Roblox process (run as administrator)");
+
+    uintptr_t module = module_base(process, TARGET_DLL);
+    if (!module)
+    {
+        CloseHandle(process);
+        Fail("RobloxPlayerBeta.dll not found");
+    }
+
+    // block external scanners before touching the game
+    hook_external_scanners();
+    suspend_threads(pid, true);
+    remap_section(process, module, ".byfron");
+
+    auto groups = GetPatches();
+
+    std::vector<std::pair<uintptr_t, std::vector<uint8_t>>> patches;
+    for (const Patch& group : groups)
+    {
+        for (uintptr_t rva : group.rvas)
+            patches.emplace_back(rva, group.bytes);
+    }
+
+    const size_t count = patches.size();
+
+    std::vector<size_t> order(count);
+    std::iota(order.begin(), order.end(), 0);
+    std::mt19937 rng((unsigned)std::chrono::high_resolution_clock::now().time_since_epoch().count());
+    std::shuffle(order.begin(), order.end(), rng);
+
+    size_t applied = 0;
+    for (size_t index : order)
+    {
+        if (write_bytes(process, module + patches[index].first, patches[index].second))
+            applied++;
+    }
+
+    suspend_threads(pid, false);
+
+    char patch_text[48]{};
+    snprintf(patch_text, sizeof(patch_text), "%zu/%zu", applied, count);
+    const bool all_patched = applied == count;
+    Row(all_patched ? "✓" : "!", all_patched ? P.green : P.yellow, "Patches", patch_text);
+
+    if (!inject_dll(process, module_dll))
+    {
+        CloseHandle(process);
+        const std::string message = std::string("Could not inject ") + module_dll;
+        Fail(message.c_str());
+    }
+
+    Row("✓", P.green, "Module", module_dll);
+
+    CloseHandle(process);
+    Pause();
+    return 0;
+}
