@@ -270,4 +270,4 @@ This project modifies the memory of a running Roblox client. Use it only in envi
 ## Credits
 
 - **leaf** — Roblox client patch offsets used in `src/patches.h`.
-- **Orion Executor** contributors and community.
+- **Orion Executor** contributors and community. 
