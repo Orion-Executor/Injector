@@ -38,4 +38,16 @@ NTSTATUS NTAPI NtMapViewOfSection(
     ULONG allocation_type,
     ULONG page_protection);
 
+NTSTATUS NTAPI NtProtectVirtualMemory(
+    HANDLE process,
+    PVOID* base_address,
+    PSIZE_T region_size,
+    ULONG new_protection,
+    PULONG old_protection);
+
+NTSTATUS NTAPI NtFlushInstructionCache(
+    HANDLE process,
+    PVOID base_address,
+    SIZE_T size);
+
 }

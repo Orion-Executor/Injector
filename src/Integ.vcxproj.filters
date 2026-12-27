@@ -33,6 +33,12 @@
     <ClCompile Include="inject.cpp">
       <Filter>injection</Filter>
     </ClCompile>
+    <ClCompile Include="section_loader.cpp">
+      <Filter>injection</Filter>
+    </ClCompile>
+    <ClCompile Include="Guard.cpp">
+      <Filter>injection</Filter>
+    </ClCompile>
     <ClCompile Include="external.cpp">
       <Filter>external</Filter>
     </ClCompile>
@@ -60,6 +66,15 @@
       <Filter>injection</Filter>
     </ClInclude>
     <ClInclude Include="inject.h">
+      <Filter>injection</Filter>
+    </ClInclude>
+    <ClInclude Include="section_loader.h">
+      <Filter>injection</Filter>
+    </ClInclude>
+    <ClInclude Include="Guard.h">
+      <Filter>injection</Filter>
+    </ClInclude>
+    <ClInclude Include="NtApi.h">
       <Filter>injection</Filter>
     </ClInclude>
     <ClInclude Include="external.h">

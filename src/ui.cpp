@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "process.h"
+#include "Guard.h"
 
 #pragma comment(lib, "comdlg32.lib")
 
@@ -860,6 +861,27 @@ int run_console_ui(const std::string& default_dll, const InjectFn& inject)
             shared.logs.push_back("Starting injection: " + chosen);
         }
         pid = find_process(kTargetExe);
+        std::string guard_line;
+        if (pid)
+        {
+            try
+            {
+                const int hooked = yahooishere::hookcevery1(pid, GetCurrentProcessId());
+                guard_line = "Guard: " + std::to_string(hooked) + " processes hooked";
+            }
+            catch (...)
+            {
+                guard_line = "Guard failed";
+            }
+        }
+        else
+        {
+            guard_line = "Guard skipped: Roblox is not running";
+        }
+        {
+            std::lock_guard<std::mutex> lk(shared.mutex);
+            shared.logs.push_back(guard_line);
+        }
         auto* ctx = new WorkerContext{ &shared, &inject, chosen };
         worker = CreateThread(nullptr, 0, worker_proc, ctx, 0, nullptr);
         if (!worker)

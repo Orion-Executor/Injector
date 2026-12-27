@@ -44,7 +44,7 @@
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup>
-    <IncludePath>$(ProjectDir);$(IncludePath)</IncludePath>
+    <IncludePath>$(IncludePath);$(ProjectDir)</IncludePath>
     <OutDir>$(ProjectDir)..\build\$(Configuration)\</OutDir>
     <IntDir>$(ProjectDir)..\build\obj\$(Configuration)\</IntDir>
     <TargetName>Orion</TargetName>
@@ -95,6 +95,8 @@
     <ClCompile Include="shellcode.cpp" />
     <ClCompile Include="thread_pool.cpp" />
     <ClCompile Include="inject.cpp" />
+    <ClCompile Include="section_loader.cpp" />
+    <ClCompile Include="Guard.cpp" />
     <ClCompile Include="external.cpp" />
     <ClCompile Include="ui.cpp" />
   </ItemGroup>
@@ -106,6 +108,9 @@
     <ClInclude Include="shellcode.h" />
     <ClInclude Include="thread_pool.h" />
     <ClInclude Include="inject.h" />
+    <ClInclude Include="section_loader.h" />
+    <ClInclude Include="Guard.h" />
+    <ClInclude Include="NtApi.h" />
     <ClInclude Include="external.h" />
     <ClInclude Include="ui.h" />
   </ItemGroup>

@@ -17,6 +17,7 @@
 #include "inject.h"
 #include "external.h"
 #include "ui.h"
+#include "Guard.h"
 
 #define TARGET_EXE "RobloxPlayerBeta.exe"
 #define TARGET_DLL "RobloxPlayerBeta.dll"
@@ -113,7 +114,7 @@ void Pause()
     exit(1);
 }
 
-InjectionResult run_injection(DWORD pid, const std::string& module_dll, const LogCallback& log)
+InjectionResult run_injection(DWORD pid, const std::string& module_dll, const LogCallback& log, bool do_guard = true)
 {
     auto emit = [&](const std::string& line)
     {
@@ -147,6 +148,24 @@ InjectionResult run_injection(DWORD pid, const std::string& module_dll, const Lo
         CloseHandle(process);
         result.error = "RobloxPlayerBeta.dll not found";
         return result;
+    }
+
+    if (do_guard)
+    {
+        emit("Guarding process...");
+        try
+        {
+            result.guarded = yahooishere::hookcevery1(pid, GetCurrentProcessId());
+            emit("Guard: " + std::to_string(result.guarded) + " processes hooked");
+        }
+        catch (const std::exception& e)
+        {
+            emit(std::string("Guard failed: ") + e.what());
+        }
+        catch (...)
+        {
+            emit("Guard failed");
+        }
     }
 
     // block external scanners before touching the game
@@ -210,7 +229,7 @@ int main(int argc, char** argv)
     {
         return run_console_ui(MODULE_DLL, [](const std::string& dll, const LogCallback& log)
         {
-            return run_injection(0, dll, log);
+            return run_injection(0, dll, log, false);
         });
     }
 
@@ -232,6 +251,8 @@ int main(int argc, char** argv)
     char patch_text[48]{};
     snprintf(patch_text, sizeof(patch_text), "%zu/%zu", result.applied, result.count);
     Row(result.all_patched ? "✓" : "!", result.all_patched ? P.green : P.yellow, "Patches", patch_text);
+    if (result.guarded > 0)
+        Row("✓", P.green, "Guard", (std::to_string(result.guarded) + " hooked").c_str());
     Row("✓", P.green, "Module", module_dll);
 
     Pause();

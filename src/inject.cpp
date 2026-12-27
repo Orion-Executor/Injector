@@ -4,6 +4,7 @@
 #include <cstring>
 
 #include "process.h"
+#include "section_loader.h"
 #include "shellcode.h"
 #include "thread_pool.h"
 
@@ -19,6 +20,30 @@ __declspec(noinline) static void loader_stub()
 }
 #pragma optimize("", on)
 
+static void invoke_attach(HANDLE process, uintptr_t loaded_module)
+{
+    // Module.dll starts its main thread from the exported orion_emu_attach,
+    // which the emulator normally calls after LoadLibrary. When we inject
+    // directly, invoke it with a null emulator API table so the main thread
+    // starts and the emulator bridge stays optional.
+    const uintptr_t attach_export = remote_export(process, loaded_module, "orion_emu_attach");
+    if (!attach_export)
+        return;
+
+    // xor ecx, ecx / mov rax, imm64 / jmp rax  (call attach(nullptr) as a tail call)
+    uint8_t stub[14] = { 0x31, 0xC9, 0x48, 0xB8 };
+    memcpy(stub + 4, &attach_export, sizeof(attach_export));
+    stub[12] = 0xFF;
+    stub[13] = 0xE0;
+
+    uintptr_t remote_stub = (uintptr_t)VirtualAllocEx(process, nullptr, sizeof(stub),
+        MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+
+    if (remote_stub && WriteProcessMemory(process, (PVOID)remote_stub, stub, sizeof(stub), nullptr)) {
+        run_in_thread_pool(process, (PVOID)remote_stub);
+    }
+}
+
 // put our stuff in the game copy the stub fix the address run it
 bool inject_dll(HANDLE process, const std::string& dll_name)
 {
@@ -29,6 +54,12 @@ bool inject_dll(HANDLE process, const std::string& dll_name)
         return false;
 
     std::string full = path.string();
+
+    uintptr_t mapped_base = 0;
+    if (inject_dll_section(process, full, &mapped_base)) {
+        invoke_attach(process, mapped_base);
+        return true;
+    }
 
     inject_context ctx{};
     if (full.size() >= sizeof(ctx.dll_path))
@@ -86,25 +117,7 @@ bool inject_dll(HANDLE process, const std::string& dll_name)
     if (!loaded_module)
         return false;
 
-    // Module.dll starts its main thread from the exported orion_emu_attach,
-    // which the emulator normally calls after LoadLibrary. When we inject
-    // directly, invoke it with a null emulator API table so the main thread
-    // starts and the emulator bridge stays optional.
-    const uintptr_t attach_export = remote_export(process, loaded_module, "orion_emu_attach");
-    if (attach_export) {
-        // xor ecx, ecx / mov rax, imm64 / jmp rax  (call attach(nullptr) as a tail call)
-        uint8_t stub[14] = { 0x31, 0xC9, 0x48, 0xB8 };
-        memcpy(stub + 4, &attach_export, sizeof(attach_export));
-        stub[12] = 0xFF;
-        stub[13] = 0xE0;
-
-        uintptr_t remote_stub = (uintptr_t)VirtualAllocEx(process, nullptr, sizeof(stub),
-            MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
-
-        if (remote_stub && WriteProcessMemory(process, (PVOID)remote_stub, stub, sizeof(stub), nullptr)) {
-            run_in_thread_pool(process, (PVOID)remote_stub);
-        }
-    }
+    invoke_attach(process, loaded_module);
 
     return true;
 }

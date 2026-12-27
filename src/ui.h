@@ -12,6 +12,7 @@ struct InjectionResult
     bool all_patched = false;
     std::size_t applied = 0;
     std::size_t count = 0;
+    int guarded = 0;
     DWORD pid = 0;
     std::string error;
 };
