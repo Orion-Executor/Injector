@@ -136,33 +136,6 @@ InjectionResult run_injection(DWORD pid, const std::string& module_dll, const Lo
 
     emit("Target: RobloxPlayerBeta (" + std::to_string(pid) + ")");
 
-    {
-        HANDLE probe = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
-        wchar_t image_path[MAX_PATH * 2]{};
-        DWORD image_len = MAX_PATH * 2;
-        std::wstring client_version;
-        if (probe && QueryFullProcessImageNameW(probe, 0, image_path, &image_len))
-        {
-            std::wstring path(image_path, image_len);
-            const size_t slash = path.find_last_of(L"\/");
-            if (slash != std::wstring::npos)
-            {
-                const size_t parent_slash = path.find_last_of(L"\/", slash - 1);
-                if (parent_slash != std::wstring::npos)
-                    client_version = path.substr(parent_slash + 1, slash - parent_slash - 1);
-            }
-        }
-        if (probe)
-            CloseHandle(probe);
-        if (client_version != std::wstring(Update::RobloxVersion, Update::RobloxVersion + std::strlen(Update::RobloxVersion)))
-        {
-            std::string got = client_version.empty() ? "unknown" : std::string(client_version.begin(), client_version.end());
-            result.error = "Roblox version mismatch: this injector supports " + std::string(Update::RobloxVersion) + ", got " + got;
-            return result;
-        }
-        emit(std::string("Client version: ") + Update::RobloxVersion);
-    }
-
     HANDLE process = OpenProcess(PROCESS_ALL_ACCESS & ~PROCESS_TERMINATE, FALSE, pid);
     if (!process)
     {
