@@ -36,6 +36,9 @@
     <ClCompile Include="external.cpp">
       <Filter>external</Filter>
     </ClCompile>
+    <ClCompile Include="ui.cpp">
+      <Filter>core</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="patches.h">
@@ -61,6 +64,9 @@
     </ClInclude>
     <ClInclude Include="external.h">
       <Filter>external</Filter>
+    </ClInclude>
+    <ClInclude Include="ui.h">
+      <Filter>core</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

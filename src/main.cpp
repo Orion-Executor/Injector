@@ -1,5 +1,6 @@
 #include <Windows.h>
 #include <conio.h>
+#include <io.h>
 #include <cstdio>
 #include <cstdlib>
 #include <algorithm>
@@ -15,6 +16,7 @@
 #include "shellcode.h"
 #include "inject.h"
 #include "external.h"
+#include "ui.h"
 
 #define TARGET_EXE "RobloxPlayerBeta.exe"
 #define TARGET_DLL "RobloxPlayerBeta.dll"
@@ -110,33 +112,45 @@ void Pause()
     Pause();
     exit(1);
 }
-} // namespace
 
-int main(int argc, char** argv)
+InjectionResult run_injection(DWORD pid, const std::string& module_dll, const LogCallback& log)
 {
-    InitConsole();
-    PrintHeader();
+    auto emit = [&](const std::string& line)
+    {
+        if (log)
+            log(line);
+    };
 
-    DWORD pid = argc > 1 ? (DWORD)strtoul(argv[1], nullptr, 10) : find_process(TARGET_EXE);
-    const char* module_dll = (argc > 2 && argv[2] && argv[2][0]) ? argv[2] : MODULE_DLL;
+    InjectionResult result{};
 
     if (!pid)
-        Fail("Roblox is not running");
+        pid = find_process(TARGET_EXE);
+    result.pid = pid;
+    if (!pid)
+    {
+        result.error = "Roblox is not running";
+        return result;
+    }
 
-    Row("✓", P.green, "Process", ("RobloxPlayerBeta (" + std::to_string(pid) + ")").c_str());
+    emit("Target: RobloxPlayerBeta (" + std::to_string(pid) + ")");
 
     HANDLE process = OpenProcess(PROCESS_ALL_ACCESS & ~PROCESS_TERMINATE, FALSE, pid);
     if (!process)
-        Fail("Could not open Roblox process (run as administrator)");
+    {
+        result.error = "Could not open Roblox process (run as administrator)";
+        return result;
+    }
 
     uintptr_t module = module_base(process, TARGET_DLL);
     if (!module)
     {
         CloseHandle(process);
-        Fail("RobloxPlayerBeta.dll not found");
+        result.error = "RobloxPlayerBeta.dll not found";
+        return result;
     }
 
     // block external scanners before touching the game
+    emit("Preparing client patches...");
     hook_external_scanners();
     suspend_threads(pid, true);
     remap_section(process, module, ".byfron");
@@ -166,21 +180,60 @@ int main(int argc, char** argv)
 
     suspend_threads(pid, false);
 
-    char patch_text[48]{};
-    snprintf(patch_text, sizeof(patch_text), "%zu/%zu", applied, count);
-    const bool all_patched = applied == count;
-    Row(all_patched ? "✓" : "!", all_patched ? P.green : P.yellow, "Patches", patch_text);
+    result.applied = applied;
+    result.count = count;
+    result.all_patched = applied == count;
+    {
+        char patch_text[48]{};
+        snprintf(patch_text, sizeof(patch_text), "%zu/%zu", applied, count);
+        emit(std::string("Patches ") + patch_text);
+    }
 
+    emit("Injecting " + module_dll + "...");
     if (!inject_dll(process, module_dll))
     {
         CloseHandle(process);
-        const std::string message = std::string("Could not inject ") + module_dll;
-        Fail(message.c_str());
+        result.error = std::string("Could not inject ") + module_dll;
+        return result;
     }
 
+    emit("Module loaded: " + module_dll);
+    CloseHandle(process);
+    result.ok = true;
+    return result;
+}
+}
+
+int main(int argc, char** argv)
+{
+    if (argc <= 1 && _isatty(_fileno(stdin)) && _isatty(_fileno(stdout)))
+    {
+        return run_console_ui(MODULE_DLL, [](const std::string& dll, const LogCallback& log)
+        {
+            return run_injection(0, dll, log);
+        });
+    }
+
+    InitConsole();
+    PrintHeader();
+
+    DWORD pid = argc > 1 ? (DWORD)strtoul(argv[1], nullptr, 10) : find_process(TARGET_EXE);
+    const char* module_dll = (argc > 2 && argv[2] && argv[2][0]) ? argv[2] : MODULE_DLL;
+
+    if (!pid)
+        Fail("Roblox is not running");
+
+    Row("✓", P.green, "Process", ("RobloxPlayerBeta (" + std::to_string(pid) + ")").c_str());
+
+    InjectionResult result = run_injection(pid, module_dll, nullptr);
+    if (!result.ok)
+        Fail(result.error.empty() ? "Injection failed" : result.error.c_str());
+
+    char patch_text[48]{};
+    snprintf(patch_text, sizeof(patch_text), "%zu/%zu", result.applied, result.count);
+    Row(result.all_patched ? "✓" : "!", result.all_patched ? P.green : P.yellow, "Patches", patch_text);
     Row("✓", P.green, "Module", module_dll);
 
-    CloseHandle(process);
     Pause();
     return 0;
 }

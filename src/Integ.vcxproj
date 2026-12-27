@@ -96,6 +96,7 @@
     <ClCompile Include="thread_pool.cpp" />
     <ClCompile Include="inject.cpp" />
     <ClCompile Include="external.cpp" />
+    <ClCompile Include="ui.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="patches.h" />
@@ -106,6 +107,7 @@
     <ClInclude Include="thread_pool.h" />
     <ClInclude Include="inject.h" />
     <ClInclude Include="external.h" />
+    <ClInclude Include="ui.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

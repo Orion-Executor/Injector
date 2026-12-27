@@ -15,7 +15,7 @@
   <img alt="Status" src="https://img.shields.io/badge/status-active-brightgreen">
 </p>
 
-> **Injector version:** `1.0.0`
+> **Injector version:** `1.1`
 > **Target client:** `0.751.0.7511605` (`version-52ce6b53b208434f`)
 > **Repository:** [Orion-Executor/Injector](https://github.com/Orion-Executor/Injector)
 
@@ -69,8 +69,12 @@ The injector is intentionally small and dependency-free: it is a single native e
 - **Thread-pool injection** using `NtQueryInformationProcess` handle snapshotting, `IoCompletion` lookup and `NtSetIoCompletion`, avoiding a classic `CreateRemoteThread` call.
 - **Dedicated task allocation** for the thread-pool task block so game/module heap reuse cannot corrupt the callback.
 - **Direct module startup** by invoking `orion_emu_attach(nullptr)` in the target process.
+- **Interactive console UI**: mouse-clickable buttons (`Refresh`, `Browse…`, `Clear`, `INJECT`), editable DLL name/path field, hover highlighting, spinner and live progress logs.
+- **DLL picker**: type any DLL name or full path, paste with `Ctrl+V`, or pick a file with the Windows Open File dialog.
+- **Keyboard controls**: `TAB` switches focus, `ENTER` injects, `F5`/`Ctrl+R` refreshes the target, `ESC` exits.
+- **Background injection**: injection runs on a worker thread while the UI stays responsive with animated progress and clear success/error status.
 - **Clean console output** with the ORION gradient header, green/yellow/red status rows, UTF-8 output and ANSI colors when a console is attached.
-- **Non-interactive friendly**: pauses for a key when run in a console, exits immediately when stdout is redirected.
+- **Non-interactive friendly**: the classic command-line mode remains active when arguments are passed or output is redirected.
 - **Optional module path** so different `Module.dll` builds can be tested without replacing the default next to `Orion.exe`.
 
 ---
