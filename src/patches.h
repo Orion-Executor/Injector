@@ -11,6 +11,10 @@ struct Patch {
 // All credits for the patches is from leaf
 
 namespace Update {
+    // Roblox client build these patches were made for. Bump this together with
+    // the RVA blocks below; injection refuses to run on any other build.
+    inline constexpr const char* RobloxVersion = "version-52ce6b53b208434f";
+
     // Control Flow Guard
     inline const std::vector<uintptr_t> cfg = {
         0x191DA0
