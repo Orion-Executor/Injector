@@ -455,7 +455,7 @@ Frame build_frame(const UiModel& m)
         LineBuilder sub;
         sub.text("  Native Roblox client loader", dim);
         sub.text("  •  ", dim);
-        sub.text("v1.1", accent2 + kBold);
+        sub.text("v1.2", accent2 + kBold);
         sub.text("  •  ", dim);
         sub.text("target 0.751.0.7511605", dim);
         lines.push_back(marginStr + sub.out);
@@ -466,7 +466,7 @@ Frame build_frame(const UiModel& m)
         LineBuilder title;
         title.text("  ORION", accent + kBold);
         title.text("  INJECTOR", accent2 + kBold);
-        title.text("  v1.1", dim);
+        title.text("  v1.2", dim);
         lines.push_back(marginStr + title.out);
         add_line("");
     }

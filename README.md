@@ -15,7 +15,7 @@
   <img alt="Status" src="https://img.shields.io/badge/status-active-brightgreen">
 </p>
 
-> **Injector version:** `1.1`
+> **Injector version:** `1.2`
 > **Target client:** `0.751.0.7511605` (`version-52ce6b53b208434f`)
 > **Repository:** [Orion-Executor/Injector](https://github.com/Orion-Executor/Injector)
 
