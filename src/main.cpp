@@ -245,7 +245,14 @@ int main(int argc, char** argv)
 
     Row("✓", P.green, "Process", ("RobloxPlayerBeta (" + std::to_string(pid) + ")").c_str());
 
-    InjectionResult result = run_injection(pid, module_dll, nullptr);
+    InjectionResult result{};
+    for (int attempt = 0; attempt < 4; ++attempt)
+    {
+        result = run_injection(pid, module_dll, nullptr);
+        if (result.ok)
+            break;
+        Sleep(500);
+    }
     if (!result.ok)
         Fail(result.error.empty() ? "Injection failed" : result.error.c_str());
 
