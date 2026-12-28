@@ -136,14 +136,43 @@ InjectionResult run_injection(DWORD pid, const std::string& module_dll, const Lo
 
     emit("Target: RobloxPlayerBeta (" + std::to_string(pid) + ")");
 
-    HANDLE process = OpenProcess(PROCESS_ALL_ACCESS & ~PROCESS_TERMINATE, FALSE, pid);
+    // The browser launches the client and Hyperion finishes hardening it a
+    // moment later; opening before that is rejected. Poll until it opens.
+    HANDLE process = nullptr;
+    {
+        const DWORD accessFull = PROCESS_ALL_ACCESS & ~PROCESS_TERMINATE;
+        const DWORD accessMin = PROCESS_VM_READ | PROCESS_VM_WRITE | PROCESS_VM_OPERATION |
+                                PROCESS_QUERY_INFORMATION | PROCESS_SUSPEND_RESUME | SYNCHRONIZE;
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(8000);
+        do
+        {
+            process = OpenProcess(accessFull, FALSE, pid);
+            if (!process)
+                process = OpenProcess(accessMin, FALSE, pid);
+            if (process)
+                break;
+            Sleep(150);
+        } while (std::chrono::steady_clock::now() < deadline);
+    }
     if (!process)
     {
         result.error = "Could not open Roblox process (run as administrator)";
         return result;
     }
 
-    uintptr_t module = module_base(process, TARGET_DLL);
+    // The client DLL shows up in the module list a moment after the process
+    // starts; wait for it instead of failing the whole injection.
+    uintptr_t module = 0;
+    {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(5000);
+        do
+        {
+            module = module_base(process, TARGET_DLL);
+            if (module)
+                break;
+            Sleep(100);
+        } while (std::chrono::steady_clock::now() < deadline);
+    }
     if (!module)
     {
         CloseHandle(process);
@@ -246,12 +275,12 @@ int main(int argc, char** argv)
     Row("✓", P.green, "Process", ("RobloxPlayerBeta (" + std::to_string(pid) + ")").c_str());
 
     InjectionResult result{};
-    for (int attempt = 0; attempt < 4; ++attempt)
+    for (int attempt = 0; attempt < 8; ++attempt)
     {
         result = run_injection(pid, module_dll, nullptr);
         if (result.ok)
             break;
-        Sleep(500);
+        Sleep(200 + 150 * attempt);
     }
     if (!result.ok)
         Fail(result.error.empty() ? "Injection failed" : result.error.c_str());
