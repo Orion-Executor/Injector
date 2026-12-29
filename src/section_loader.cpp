@@ -336,6 +336,7 @@ bool call_remote_function(HANDLE process, uintptr_t function, const std::array<u
 
     if (completed) {
         *result = observed;
+        Sleep(15);
         VirtualFreeEx(process, (PVOID)page, 0, MEM_RELEASE);
         return true;
     }
@@ -674,6 +675,11 @@ bool setup_tls(HANDLE process, std::vector<uint8_t>& image,
         return false;
 
     uint8_t entry_buffer[0x200]{};
+    for (size_t off : { size_t{0x00}, size_t{0x10}, size_t{0x20} }) {
+        const uintptr_t self_link = entry_memory + off;
+        std::memcpy(entry_buffer + off, &self_link, sizeof(self_link));
+        std::memcpy(entry_buffer + off + sizeof(uintptr_t), &self_link, sizeof(self_link));
+    }
     const uintptr_t entry_point = base + nt.OptionalHeader.AddressOfEntryPoint;
     std::memcpy(entry_buffer + 0x30, &base, sizeof(base));
     std::memcpy(entry_buffer + 0x38, &entry_point, sizeof(entry_point));
