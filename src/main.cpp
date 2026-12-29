@@ -285,6 +285,44 @@ InjectionResult run_injection(DWORD pid, const std::string& module_dll, const Lo
 }
 }
 
+
+namespace {
+bool CanOpenProcess(DWORD pid)
+{
+    HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (h) { CloseHandle(h); return true; }
+    return false;
+}
+bool IsElevatedProcess()
+{
+    HANDLE token = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token))
+        return false;
+    TOKEN_ELEVATION el{};
+    DWORD sz = sizeof(el);
+    bool ok = GetTokenInformation(token, TokenElevation, &el, sz, &sz) && el.TokenIsElevated;
+    CloseHandle(token);
+    return ok;
+}
+void RelaunchElevated()
+{
+    wchar_t self[MAX_PATH]{};
+    GetModuleFileNameW(nullptr, self, MAX_PATH);
+    const wchar_t* cmd = GetCommandLineW();
+    const wchar_t* args = cmd;
+    if (*args == L'"') { ++args; while (*args && *args != L'"') ++args; if (*args) ++args; }
+    else { while (*args && *args != L' ') ++args; }
+    while (*args == L' ') ++args;
+    SHELLEXECUTEINFOW sei{};
+    sei.cbSize = sizeof(sei);
+    sei.lpVerb = L"runas";
+    sei.lpFile = self;
+    sei.lpParameters = args;
+    sei.nShow = SW_SHOW;
+    ShellExecuteExW(&sei);
+}
+}
+
 int main(int argc, char** argv)
 {
     if (argc <= 1 && _isatty(_fileno(stdin)) && _isatty(_fileno(stdout)))
@@ -308,6 +346,11 @@ int main(int argc, char** argv)
     if (!pid)
         Fail("Target is not running");
 
+    if (!CanOpenProcess(pid) && !IsElevatedProcess())
+    {
+        RelaunchElevated();
+        return 0;
+    }
     Row("✓", P.green, "Process", (target_exe + " (" + std::to_string(pid) + ")").c_str());
 
     InjectionResult result{};
