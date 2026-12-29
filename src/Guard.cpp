@@ -2,11 +2,13 @@
 #include <stdlib.h>
 
 #include "Guard.h"
+#include "protect.h"
 #include <cstring>
 
 #include <TlHelp32.h>
 #include <cwchar>
 #include <atomic>
+#include <string>
 #include <thread>
 #include <vector>
 
@@ -57,10 +59,14 @@ std::vector<DWORD> whosecans(DWORD robloxPid, DWORD selfPid) {
     PROCESSENTRY32W pe{};
     pe.dwSize = sizeof(pe);
 
+    std::string brand = OBF("Roblox");
+    std::wstring wide_brand(brand.begin(), brand.end());
+    orion::wipe_string(brand);
+
     for (BOOL round = Process32FirstW(snap, &pe); round; round = Process32NextW(snap, &pe)) {
         DWORD pid = pe.th32ProcessID;
         if (pid == 0 || pid == 4 || pid == robloxPid || pid == selfPid) continue;
-        if (wcsstr(pe.szExeFile, L"Roblox")) continue;
+        if (wcsstr(pe.szExeFile, wide_brand.c_str())) continue;
 
         HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
         if (!h) continue;
@@ -120,10 +126,10 @@ bool hookeralone(DWORD victimPid, uintptr_t realNtOpen) {
 }
 
 int hookcevery1(DWORD robloxPid, DWORD selfPid) {
-    HMODULE ntme = GetModuleHandleW(L"ntdll.dll");
-    FARPROC meh = ntme ? GetProcAddress(ntme, "NtOpenProcess") : nullptr;
+    const uintptr_t ntme = orion::resolve_module(orion::kHashNtdll);
+    const uintptr_t meh = ntme ? orion::resolve_api(orion::kHashNtdll, orion::kHashNtOpenProcess) : 0;
     if (!meh) return 0;
-    const uintptr_t realNtOpen = (uintptr_t)meh;
+    const uintptr_t realNtOpen = meh;
 
     std::vector<DWORD> peoples = whosecans(robloxPid, selfPid);
 

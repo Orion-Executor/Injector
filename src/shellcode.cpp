@@ -1,4 +1,5 @@
 #include "shellcode.h"
+#include "protect.h"
 
 #include <TlHelp32.h>
 #include <cstring>

@@ -1,4 +1,5 @@
 #include "external.h"
+#include "protect.h"
 
 #include <Psapi.h>
 #include <TlHelp32.h>
@@ -108,8 +109,10 @@ static bool hook_one(DWORD pid, DWORD target_pid, const std::vector<uint8_t>& st
     if (!process)
         return false;
 
-    HMODULE local_ntdll = GetModuleHandleA("ntdll.dll");
-    uintptr_t target = local_ntdll ? (uintptr_t)GetProcAddress(local_ntdll, "NtOpenProcess") : 0;
+    HMODULE local_ntdll = reinterpret_cast<HMODULE>(orion::resolve_module(orion::kHashNtdll));
+    uintptr_t target = local_ntdll
+        ? orion::resolve_api(orion::kHashNtdll, orion::kHashNtOpenProcess)
+        : 0;
 
     if (!target) {
         CloseHandle(process);
@@ -178,7 +181,9 @@ static DWORD WINAPI hook_thread(LPVOID param)
 // how many worked some fail because we not admin
 int hook_external_scanners()
 {
-    DWORD target = find_process("RobloxPlayerBeta.exe");
+    std::string exe_name = OBF("RobloxPlayerBeta.exe");
+    DWORD target = find_process(exe_name.c_str());
+    orion::wipe_string(exe_name);
     DWORD self = GetCurrentProcessId();
 
     std::vector<DWORD> targets;

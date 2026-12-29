@@ -1,4 +1,5 @@
 #include "process.h"
+#include "protect.h"
 
 #include <TlHelp32.h>
 #include <Psapi.h>

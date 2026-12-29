@@ -224,12 +224,12 @@ bool load_remote_module(HANDLE process, const char* dll_name, uintptr_t* out_bas
         return true;
     }
 
-    const uintptr_t kernel32 = module_base(process, "kernel32.dll");
+    const uintptr_t kernel32 = module_base(process, OBF("kernel32.dll").c_str());
     if (!kernel32)
         return false;
 
     uintptr_t load_library = 0;
-    if (!resolve_remote_export(process, kernel32, "LoadLibraryA", 0, false, depth + 1, &load_library))
+    if (!resolve_remote_export(process, kernel32, OBF("LoadLibraryA").c_str(), 0, false, depth + 1, &load_library))
         return false;
 
     const size_t path_size = std::strlen(dll_name) + 1;
@@ -660,7 +660,7 @@ bool setup_tls(HANDLE process, std::vector<uint8_t>& image,
     IMAGE_TLS_DIRECTORY64 tls{};
     std::memcpy(&tls, image.data() + directory.VirtualAddress, sizeof(tls));
 
-    const uintptr_t ntdll = module_base(process, "ntdll.dll");
+    const uintptr_t ntdll = module_base(process, OBF("ntdll.dll").c_str());
     if (!ntdll)
         return false;
 
@@ -728,12 +728,12 @@ bool register_function_table(HANDLE process, std::vector<uint8_t>& image,
         directory.Size > image.size() - directory.VirtualAddress)
         return false;
 
-    const uintptr_t ntdll = module_base(process, "ntdll.dll");
+    const uintptr_t ntdll = module_base(process, OBF("ntdll.dll").c_str());
     if (!ntdll)
         return false;
 
     uintptr_t add_table = 0;
-    if (!resolve_remote_export(process, ntdll, "RtlAddFunctionTable", 0, false, &add_table))
+    if (!resolve_remote_export(process, ntdll, OBF("RtlAddFunctionTable").c_str(), 0, false, &add_table))
         return false;
 
     const size_t count = directory.Size / sizeof(RUNTIME_FUNCTION);

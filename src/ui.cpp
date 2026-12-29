@@ -19,12 +19,13 @@
 
 #include "process.h"
 #include "Guard.h"
+#include "protect.h"
 
 #pragma comment(lib, "comdlg32.lib")
 
 namespace
 {
-constexpr const char* kTargetExe = "RobloxPlayerBeta.exe";
+const std::string kTargetExe = OBF("RobloxPlayerBeta.exe");
 constexpr const char* kReset = "\x1b[0m";
 constexpr const char* kBold = "\x1b[1m";
 
@@ -226,7 +227,7 @@ struct ConsoleSession
             return false;
 
         SetConsoleOutputCP(CP_UTF8);
-        SetConsoleTitleW(L"Orion Injector");
+        SetConsoleTitleA(orion::random_title().c_str());
 
         DWORD newOut = outMode | ENABLE_PROCESSED_OUTPUT | ENABLE_VIRTUAL_TERMINAL_PROCESSING;
         SetConsoleMode(out, newOut);
@@ -344,7 +345,7 @@ struct UiModel
 {
     int cols = 100;
     int rows = 30;
-    std::string dll = "Module.dll";
+    std::string dll = OBF("Module.dll");
     std::size_t cursor = 9;
     bool input_focused = true;
     int hover_area = HitNone;
@@ -453,19 +454,19 @@ Frame build_frame(const UiModel& m)
             lines.push_back(marginStr + lb.out);
         }
         LineBuilder sub;
-        sub.text("  Native Roblox client loader", dim);
+        sub.text(OBF("  Native Roblox client loader"), dim);
         sub.text("  •  ", dim);
         sub.text("v1.2", accent2 + kBold);
         sub.text("  •  ", dim);
-        sub.text("target 0.751.0.7511608", dim);
+        sub.text(OBF("target 0.751.0.7511608"), dim);
         lines.push_back(marginStr + sub.out);
         add_line("");
     }
     else
     {
         LineBuilder title;
-        title.text("  ORION", accent + kBold);
-        title.text("  INJECTOR", accent2 + kBold);
+        title.text(OBF("  ORION"), accent + kBold);
+        title.text(OBF("  INJECTOR"), accent2 + kBold);
         title.text("  v1.2", dim);
         lines.push_back(marginStr + title.out);
         add_line("");
@@ -477,7 +478,7 @@ Frame build_frame(const UiModel& m)
     {
         bool found = m.pid != 0;
         lb.styled("  ● ", found ? green : red);
-        lb.styled("RobloxPlayerBeta.exe", white + kBold);
+        lb.styled(kTargetExe, white + kBold);
         std::string pidText = found ? ("PID " + std::to_string(m.pid)) : "not running";
         std::string refreshText = "[ ↻ Refresh ]";
         int leftCols = lb.col;
@@ -531,7 +532,7 @@ Frame build_frame(const UiModel& m)
         fb.raw(baseStyle);
         if (visible.empty() && !focused)
         {
-            std::string placeholder = "Module.dll";
+            std::string placeholder = OBF("Module.dll");
             fb.raw(fg(88, 92, 110) + placeholder + kReset + baseStyle);
             fb.col += cells(placeholder);
         }
@@ -802,12 +803,12 @@ int run_console_ui(const std::string& default_dll, const InjectFn& inject)
         return 1;
 
     SharedState shared;
-    std::string dll = default_dll.empty() ? "Module.dll" : default_dll;
+    std::string dll = default_dll.empty() ? OBF("Module.dll") : default_dll;
     std::size_t cursor = dll.size();
     bool input_focused = true;
     int hover_area = HitNone;
     bool dirty = true;
-    DWORD pid = find_process(kTargetExe);
+    DWORD pid = find_process(kTargetExe.c_str());
     std::vector<HitTarget> hits;
     HANDLE worker = nullptr;
     int spinner = 0;
@@ -815,9 +816,9 @@ int run_console_ui(const std::string& default_dll, const InjectFn& inject)
     bool mouse_down = false;
 
     if (pid)
-        shared.logs.push_back("Target found: RobloxPlayerBeta.exe (" + std::to_string(pid) + ")");
+        shared.logs.push_back("Target found: " + kTargetExe + " (" + std::to_string(pid) + ")");
     else
-        shared.logs.push_back("RobloxPlayerBeta.exe is not running");
+        shared.logs.push_back(kTargetExe + " is not running");
 
     auto start_inject = [&]()
     {
@@ -860,7 +861,7 @@ int run_console_ui(const std::string& default_dll, const InjectFn& inject)
             shared.logs.clear();
             shared.logs.push_back("Starting injection: " + chosen);
         }
-        pid = find_process(kTargetExe);
+        pid = find_process(kTargetExe.c_str());
         std::string guard_line;
         if (pid)
         {
@@ -876,7 +877,7 @@ int run_console_ui(const std::string& default_dll, const InjectFn& inject)
         }
         else
         {
-            guard_line = "Guard skipped: Roblox is not running";
+            guard_line = "Guard skipped: " + kTargetExe + " is not running";
         }
         {
             std::lock_guard<std::mutex> lk(shared.mutex);
@@ -1018,11 +1019,11 @@ int run_console_ui(const std::string& default_dll, const InjectFn& inject)
                         }
                         else if (area == HitRefresh && !busy)
                         {
-                            pid = find_process(kTargetExe);
+                            pid = find_process(kTargetExe.c_str());
                             input_focused = true;
                             std::lock_guard<std::mutex> lk(shared.mutex);
-                            shared.logs.push_back(pid ? ("Target found: RobloxPlayerBeta.exe (" + std::to_string(pid) + ")")
-                                                      : "RobloxPlayerBeta.exe is not running");
+                            shared.logs.push_back(pid ? ("Target found: " + kTargetExe + " (" + std::to_string(pid) + ")")
+                                                      : (kTargetExe + " is not running"));
                             dirty = true;
                         }
                         else if (area == HitInject && !busy)
@@ -1072,10 +1073,10 @@ int run_console_ui(const std::string& default_dll, const InjectFn& inject)
             }
             if (vk == VK_F5 || (ctrl && vk == 'R'))
             {
-                pid = find_process(kTargetExe);
+                pid = find_process(kTargetExe.c_str());
                 std::lock_guard<std::mutex> lk(shared.mutex);
-                shared.logs.push_back(pid ? ("Target found: RobloxPlayerBeta.exe (" + std::to_string(pid) + ")")
-                                          : "RobloxPlayerBeta.exe is not running");
+                shared.logs.push_back(pid ? ("Target found: " + kTargetExe + " (" + std::to_string(pid) + ")")
+                                          : (kTargetExe + " is not running"));
                 dirty = true;
                 continue;
             }

@@ -1,4 +1,5 @@
 #include "thread_pool.h"
+#include "protect.h"
 
 #include <vector>
 #include <cstring>
@@ -6,8 +7,6 @@
 #ifndef STATUS_INFO_LENGTH_MISMATCH
 #define STATUS_INFO_LENGTH_MISMATCH ((NTSTATUS)0xC0000004L)
 #endif
-
-using set_io_completion_fn = NTSTATUS(NTAPI*)(HANDLE, PVOID, PVOID, NTSTATUS, ULONG_PTR);
 
 // ask the game for the list of things it hold open until we find the one we want
 static HANDLE find_completion_handle(HANDLE process)
@@ -132,19 +131,7 @@ bool run_in_thread_pool(HANDLE process, PVOID function)
         return false;
     }
 
-    HMODULE ntdll = GetModuleHandleA("ntdll.dll");
-    if (!ntdll) {
-        CloseHandle(completion);
-        return false;
-    }
-
-    auto set_io_completion = (set_io_completion_fn)GetProcAddress(ntdll, "NtSetIoCompletion");
-    if (!set_io_completion) {
-        CloseHandle(completion);
-        return false;
-    }
-
-    NTSTATUS status = set_io_completion(completion, block, nullptr, 0, 0);
+    NTSTATUS status = NtSetIoCompletion(completion, block, nullptr, 0, 0);
 
     CloseHandle(completion);
     return NT_SUCCESS(status);

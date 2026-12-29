@@ -90,6 +90,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="main.cpp" />
+    <ClCompile Include="protect.cpp" />
     <ClCompile Include="process.cpp" />
     <ClCompile Include="memory.cpp" />
     <ClCompile Include="shellcode.cpp" />
@@ -102,6 +103,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="patches.h" />
+    <ClInclude Include="protect.h" />
     <ClInclude Include="process.h" />
     <ClInclude Include="memory.h" />
     <ClInclude Include="ntdll.h" />

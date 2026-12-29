@@ -1,4 +1,5 @@
 #include "inject.h"
+#include "protect.h"
 
 #include <filesystem>
 #include <cstring>
@@ -26,7 +27,9 @@ static void invoke_attach(HANDLE process, uintptr_t loaded_module)
     // which the emulator normally calls after LoadLibrary. When we inject
     // directly, invoke it with a null emulator API table so the main thread
     // starts and the emulator bridge stays optional.
-    const uintptr_t attach_export = remote_export(process, loaded_module, "orion_emu_attach");
+    std::string attach_name = OBF("orion_emu_attach");
+    const uintptr_t attach_export = remote_export(process, loaded_module, attach_name.c_str());
+    orion::wipe_string(attach_name);
     if (!attach_export)
         return;
 
@@ -73,11 +76,15 @@ bool inject_dll(HANDLE process, const std::string& dll_name)
     if (!remote_ctx)
         return false;
 
-    uintptr_t kernel32 = module_base(process, "kernel32.dll");
+    std::string kernel32_name = OBF("kernel32.dll");
+    uintptr_t kernel32 = module_base(process, kernel32_name.c_str());
+    orion::wipe_string(kernel32_name);
     if (!kernel32)
         return false;
 
-    ctx.load_library = (decltype(&LoadLibraryA))remote_export(process, kernel32, "LoadLibraryA"); // cool loadlbirary
+    std::string load_library_name = OBF("LoadLibraryA");
+    ctx.load_library = (decltype(&LoadLibraryA))remote_export(process, kernel32, load_library_name.c_str()); // cool loadlbirary
+    orion::wipe_string(load_library_name);
     if (!ctx.load_library)
         return false;
 
