@@ -116,6 +116,27 @@ void Pause()
     exit(1);
 }
 
+namespace {
+bool EnableDebugPrivilege()
+{
+    HANDLE token = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &token))
+        return false;
+    LUID luid{};
+    bool ok = false;
+    if (LookupPrivilegeValueW(nullptr, L"SeDebugPrivilege", &luid))
+    {
+        TOKEN_PRIVILEGES tp{};
+        tp.PrivilegeCount = 1;
+        tp.Privileges[0].Luid = luid;
+        tp.Privileges[0].Attributes = SE_PRIVILEGE_ENABLED;
+        ok = AdjustTokenPrivileges(token, FALSE, &tp, sizeof(tp), nullptr, nullptr)!=0 && GetLastError()==ERROR_SUCCESS;
+    }
+    CloseHandle(token);
+    return ok;
+}
+}
+
 InjectionResult run_injection(DWORD pid, const std::string& module_dll, const LogCallback& log, bool do_guard = true)
 {
     auto emit = [&](const std::string& line)
@@ -275,6 +296,7 @@ int main(int argc, char** argv)
         });
     }
 
+    EnableDebugPrivilege();
     InitConsole();
     PrintHeader();
 
