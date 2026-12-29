@@ -16,7 +16,7 @@
 </p>
 
 > **Injector version:** `1.2`
-> **Target client:** `0.751.0.7511605` (`version-52ce6b53b208434f`)
+> **Target client:** `0.751.0.7511608` (`version-dad5a61e875c45b3`)
 > **Repository:** [Orion-Executor/Injector](https://github.com/Orion-Executor/Injector)
 
 ---
@@ -63,7 +63,7 @@ The injector is intentionally small and dependency-free: it is a single native e
 ## Features
 
 - **Automatic process discovery** for `RobloxPlayerBeta.exe`, with optional explicit PID.
-- **Client patch pipeline** with 90 patch locations across 13 groups, applied in randomized order while the target's threads are suspended.
+- **Client patch pipeline** with 240 patch locations across 13 groups, applied in randomized order while the target's threads are suspended.
 - **`.byfron` section remap** so the on-disk client image and in-memory image no longer match.
 - **External scanner hooks** prepared before touching the game process.
 - **Thread-pool injection** using `NtQueryInformationProcess` handle snapshotting, `IoCompletion` lookup and `NtSetIoCompletion`, avoiding a classic `CreateRemoteThread` call.
@@ -101,7 +101,7 @@ The injection task block is allocated with its own `VirtualAllocEx` call in `thr
 ## Requirements
 
 - Windows 10 or Windows 11, x64.
-- A running Roblox Windows client matching the supported version (`0.751.0.7511605` / `version-52ce6b53b208434f`).
+- A running Roblox Windows client matching the supported version (`0.751.0.7511608` / `version-dad5a61e875c45b3`).
 - Administrator privileges (the injector opens the Roblox process with broad access).
 - `Module.dll` from the matching [Orion Module release](https://github.com/Orion-Executor/Module/releases) placed next to `Orion.exe` (or passed as the second argument).
 - To build: Visual Studio 2022 or newer with the **Desktop development with C++** workload and the MSVC v143 toolset (the project includes a v143 Release configuration and a v145 Debug configuration).
@@ -167,26 +167,26 @@ Examples:
 
 ## Patch Set
 
-All patches live in [`src/patches.h`](src/patches.h). The current set contains **90 patch locations** in **13 groups**:
+All patches live in [`src/patches.h`](src/patches.h). The current set contains **240 patch locations** in **13 groups**:
 
 | Group | Purpose | Locations |
 | --- | --- | --- |
 | `cfg` | Control Flow Guard | 1 |
 | `remap_patch` | Remap check | 1 |
-| `external_check` | `NtCreateThreadEx` external checks | 2 |
-| `dll_intercept` | `LoadLibrary` intercept | 1 |
-| `dll_sig_check` | DLL signature check | 1 |
-| `nt_section_block` | `NtSection` block | 1 |
-| `whitelist_check` | Whitelist check | 1 |
+| `external_check` | `NtCreateThreadEx` external checks | 3 |
 | `console_check` | Console check | 1 |
 | `yara_caller` | YARA caller | 1 |
 | `process_scan` | Process scan | 1 |
+| `block_encrypt` | Block encrypt guard | 1 |
+| `nop_4bytes` | Integrity check | 1 |
+| `nop_6bytes` | Integrity checks | 21 |
+| `sig_patch` | Signature check | 1 |
+| `ret_c3` | Early-return guard | 1 |
 | `trampolines_check` | Trampoline integrity check | 1 |
-| `nop_6bytes` | Integrity checks | 12 |
-| `jmp_short_eb` | Static checks | 66 |
-| **Total** |  | **90** |
+| `jmp_short_eb` | Static checks | 206 |
+| **Total** |  | **240** |
 
-Patch RVAs target the supported Roblox client version. Running the injector against a different Roblox build will report fewer than `90/90` patches; update the RVAs in `patches.h` for the new client version instead of forcing an inject.
+Patch RVAs target the supported Roblox client version. Running the injector against a different Roblox build will report fewer than `240/240` patches; update the RVAs in `patches.h` for the new client version instead of forcing an inject.
 
 Patch credits: **leaf** (see the comment at the top of `src/patches.h`).
 

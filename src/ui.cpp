@@ -457,7 +457,7 @@ Frame build_frame(const UiModel& m)
         sub.text("  •  ", dim);
         sub.text("v1.2", accent2 + kBold);
         sub.text("  •  ", dim);
-        sub.text("target 0.751.0.7511605", dim);
+        sub.text("target 0.751.0.7511608", dim);
         lines.push_back(marginStr + sub.out);
         add_line("");
     }
