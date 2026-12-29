@@ -19,13 +19,13 @@
 #include "external.h"
 #include "ui.h"
 #include "Guard.h"
-
-#define TARGET_EXE "RobloxPlayerBeta.exe"
-#define TARGET_DLL "RobloxPlayerBeta.dll"
-#define MODULE_DLL "Module.dll"
+#include "protect.h"
 
 namespace
 {
+std::string target_exe_name() { return OBF("RobloxPlayerBeta.exe"); }
+std::string target_dll_name() { return OBF("RobloxPlayerBeta.dll"); }
+std::string module_dll_name() { return OBF("Module.dll"); }
 struct Rgb
 {
     int r;
@@ -52,7 +52,7 @@ void InitConsole()
     DWORD mode = 0;
     g_console = GetConsoleMode(out, &mode) != 0;
     SetConsoleOutputCP(CP_UTF8);
-    SetConsoleTitleA("Orion");
+    SetConsoleTitleA(orion::random_title().c_str());
 
     if (g_console && SetConsoleMode(out, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING))
     {
@@ -68,21 +68,22 @@ void InitConsole()
 
 void PrintHeader()
 {
-    const char* word = "ORION";
+    const std::string word = OBF("ORION");
     const Rgb from{ 176, 138, 255 };
     const Rgb to{ 104, 190, 255 };
+    const int n = static_cast<int>(word.size());
 
     printf("\n  ");
-    for (int i = 0; i < 5; ++i)
+    for (int i = 0; i < n; ++i)
     {
         if (g_color)
         {
-            const float t = i / 4.0f;
+            const float t = n > 1 ? i / static_cast<float>(n - 1) : 0.0f;
             const int r = static_cast<int>(from.r + (to.r - from.r) * t);
             const int g = static_cast<int>(from.g + (to.g - from.g) * t);
             const int b = static_cast<int>(from.b + (to.b - from.b) * t);
             printf("\x1b[1m\x1b[38;2;%d;%d;%dm%c%s", r, g, b, word[i], P.reset);
-            if (i < 4)
+            if (i + 1 < n)
                 printf(" ");
         }
         else
@@ -125,16 +126,25 @@ InjectionResult run_injection(DWORD pid, const std::string& module_dll, const Lo
 
     InjectionResult result{};
 
-    if (!pid)
-        pid = find_process(TARGET_EXE);
-    result.pid = pid;
-    if (!pid)
+    if (!orion::init_protection())
     {
-        result.error = "Roblox is not running";
+        result.error = "Initialization failed";
         return result;
     }
 
-    emit("Target: RobloxPlayerBeta (" + std::to_string(pid) + ")");
+    const std::string target_exe = target_exe_name();
+    const std::string target_dll = target_dll_name();
+
+    if (!pid)
+        pid = find_process(target_exe.c_str());
+    result.pid = pid;
+    if (!pid)
+    {
+        result.error = "Target is not running";
+        return result;
+    }
+
+    emit("Target: " + target_exe + " (" + std::to_string(pid) + ")");
 
     // The browser launches the client and Hyperion finishes hardening it a
     // moment later; opening before that is rejected. Poll until it opens.
@@ -151,12 +161,12 @@ InjectionResult run_injection(DWORD pid, const std::string& module_dll, const Lo
                 process = OpenProcess(accessMin, FALSE, pid);
             if (process)
                 break;
-            Sleep(150);
+            Sleep(25);
         } while (std::chrono::steady_clock::now() < deadline);
     }
     if (!process)
     {
-        result.error = "Could not open Roblox process (run as administrator)";
+        result.error = "Could not open target process (run as administrator)";
         return result;
     }
 
@@ -167,16 +177,16 @@ InjectionResult run_injection(DWORD pid, const std::string& module_dll, const Lo
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(5000);
         do
         {
-            module = module_base(process, TARGET_DLL);
+            module = module_base(process, target_dll.c_str());
             if (module)
                 break;
-            Sleep(100);
+            Sleep(20);
         } while (std::chrono::steady_clock::now() < deadline);
     }
     if (!module)
     {
         CloseHandle(process);
-        result.error = "RobloxPlayerBeta.dll not found";
+        result.error = target_dll + " not found";
         return result;
     }
 
@@ -247,6 +257,7 @@ InjectionResult run_injection(DWORD pid, const std::string& module_dll, const Lo
     }
 
     emit("Module loaded: " + module_dll);
+    orion::wipe_string(result.error);
     CloseHandle(process);
     result.ok = true;
     return result;
@@ -257,7 +268,8 @@ int main(int argc, char** argv)
 {
     if (argc <= 1 && _isatty(_fileno(stdin)) && _isatty(_fileno(stdout)))
     {
-        return run_console_ui(MODULE_DLL, [](const std::string& dll, const LogCallback& log)
+        const std::string default_dll = module_dll_name();
+        return run_console_ui(default_dll, [](const std::string& dll, const LogCallback& log)
         {
             return run_injection(0, dll, log, false);
         });
@@ -266,13 +278,15 @@ int main(int argc, char** argv)
     InitConsole();
     PrintHeader();
 
-    DWORD pid = argc > 1 ? (DWORD)strtoul(argv[1], nullptr, 10) : find_process(TARGET_EXE);
-    const char* module_dll = (argc > 2 && argv[2] && argv[2][0]) ? argv[2] : MODULE_DLL;
+    const std::string target_exe = target_exe_name();
+    DWORD pid = argc > 1 ? (DWORD)strtoul(argv[1], nullptr, 10) : find_process(target_exe.c_str());
+    const std::string default_dll = module_dll_name();
+    std::string module_dll = (argc > 2 && argv[2] && argv[2][0]) ? argv[2] : default_dll;
 
     if (!pid)
-        Fail("Roblox is not running");
+        Fail("Target is not running");
 
-    Row("✓", P.green, "Process", ("RobloxPlayerBeta (" + std::to_string(pid) + ")").c_str());
+    Row("✓", P.green, "Process", (target_exe + " (" + std::to_string(pid) + ")").c_str());
 
     InjectionResult result{};
     for (int attempt = 0; attempt < 8; ++attempt)
@@ -280,7 +294,7 @@ int main(int argc, char** argv)
         result = run_injection(pid, module_dll, nullptr);
         if (result.ok)
             break;
-        Sleep(200 + 150 * attempt);
+        Sleep(80 + 60 * attempt);
     }
     if (!result.ok)
         Fail(result.error.empty() ? "Injection failed" : result.error.c_str());
@@ -290,7 +304,7 @@ int main(int argc, char** argv)
     Row(result.all_patched ? "✓" : "!", result.all_patched ? P.green : P.yellow, "Patches", patch_text);
     if (result.guarded > 0)
         Row("✓", P.green, "Guard", (std::to_string(result.guarded) + " hooked").c_str());
-    Row("✓", P.green, "Module", module_dll);
+    Row("✓", P.green, "Module", module_dll.c_str());
 
     Pause();
     return 0;
