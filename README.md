@@ -63,7 +63,7 @@ The injector is intentionally small and dependency-free: it is a single native e
 ## Features
 
 - **Automatic process discovery** for `RobloxPlayerBeta.exe`, with optional explicit PID.
-- **Client patch pipeline** with 240 patch locations across 13 groups, applied in randomized order while the target's threads are suspended.
+- **Client patch pipeline** with 124 patch locations across 10 groups, applied in randomized order while the target's threads are suspended.
 - **`.byfron` section remap** so the on-disk client image and in-memory image no longer match.
 - **External scanner hooks** prepared before touching the game process.
 - **Thread-pool injection** using `NtQueryInformationProcess` handle snapshotting, `IoCompletion` lookup and `NtSetIoCompletion`, avoiding a classic `CreateRemoteThread` call.
@@ -127,7 +127,7 @@ The injection task block is allocated with its own `VirtualAllocEx` call in `thr
   ─────────────────────────────
 
   ✓  Process   RobloxPlayerBeta (12345)
-  ✓  Patches   90/90
+  ✓  Patches   124/124
   ✓  Module    Module.dll
 
   Press any key to exit
@@ -167,26 +167,23 @@ Examples:
 
 ## Patch Set
 
-All patches live in [`src/patches.h`](src/patches.h). The current set contains **240 patch locations** in **13 groups**:
+All patches live in [`src/patches.h`](src/patches.h). The current set contains **124 patch locations** in **10 groups**:
 
 | Group | Purpose | Locations |
 | --- | --- | --- |
 | `cfg` | Control Flow Guard | 1 |
 | `remap_patch` | Remap check | 1 |
-| `external_check` | `NtCreateThreadEx` external checks | 3 |
+| `dll_intercept` | LoadLibrary intercept | 1 |
+| `nt_section_block` | `NtCreateSection` block | 1 |
+| `whitelist_check` | Whitelist check | 1 |
 | `console_check` | Console check | 1 |
 | `yara_caller` | YARA caller | 1 |
-| `process_scan` | Process scan | 1 |
-| `block_encrypt` | Block encrypt guard | 1 |
-| `nop_4bytes` | Integrity check | 1 |
-| `nop_6bytes` | Integrity checks | 21 |
-| `sig_patch` | Signature check | 1 |
-| `ret_c3` | Early-return guard | 1 |
 | `trampolines_check` | Trampoline integrity check | 1 |
-| `jmp_short_eb` | Static checks | 206 |
-| **Total** |  | **240** |
+| `nop_6bytes` | Integrity checks | 9 |
+| `jmp_short_eb` | Static checks | 107 |
+| **Total** |  | **124** |
 
-Patch RVAs target the supported Roblox client version. Running the injector against a different Roblox build will report fewer than `240/240` patches; update the RVAs in `patches.h` for the new client version instead of forcing an inject.
+Patch RVAs target the supported Roblox client version. Running the injector against a different Roblox build will report fewer than `124/124` patches; update the RVAs in `patches.h` for the new client version instead of forcing an inject.
 
 Patch credits: **leaf** (see the comment at the top of `src/patches.h`).
 
@@ -247,7 +244,7 @@ Injector/
     ├── shellcode.cpp/.h       Function copying, rebasing and thread suspension
     ├── external.cpp/.h        External scanner hooks
     ├── ntdll.h                Native NT types and prototypes
-    └── patches.h              90-location patch table
+    └── patches.h              124-location patch table
 ```
 
 ---
@@ -260,7 +257,7 @@ Injector/
 | `Could not open Roblox process` | Run `Orion.exe` as administrator. |
 | `RobloxPlayerBeta.dll not found` | Roblox has not finished loading the game/module, or the process is not the actual game process. Wait until the game window is loaded and retry. |
 | `Could not inject Module.dll` | `Module.dll` is missing next to `Orion.exe`, the path is wrong, or the process is not compatible. Place `Module.dll` beside `Orion.exe` or pass the full path. |
-| `Patches  <90/90` | The Roblox client version does not match the patch set in `src/patches.h`. Use the supported client or update the RVAs. |
+| `Patches  <124/124` | The Roblox client version does not match the patch set in `src/patches.h`. Use the supported client or update the RVAs. |
 | Injection succeeds but no menu/scripts work | `Module.dll` version and client version must match. Check the module's `Logs.log` next to `Module.dll` and the Orion Module release notes. |
 
 ---
