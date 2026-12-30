@@ -35,6 +35,7 @@ struct Rgb
 
 bool g_console = false;
 bool g_color = false;
+bool g_pause = true;
 
 struct Palette
 {
@@ -101,7 +102,7 @@ void Row(const char* mark, const char* mark_color, const char* label, const char
 
 void Pause()
 {
-    if (!g_console)
+    if (!g_console || !g_pause)
         return;
     printf("\n  %sPress any key to exit%s", P.dim, P.reset);
     fflush(stdout);
@@ -334,6 +335,8 @@ int main(int argc, char** argv)
         });
     }
 
+    // Command-line runs (including elevated relaunches from Orion) never wait for a keypress.
+    g_pause = argc <= 1;
     EnableDebugPrivilege();
     InitConsole();
     PrintHeader();
@@ -359,6 +362,11 @@ int main(int argc, char** argv)
         result = run_injection(pid, module_dll, nullptr);
         if (result.ok)
             break;
+        if (!IsElevatedProcess() && result.error.find("administrator") != std::string::npos)
+        {
+            RelaunchElevated();
+            return 0;
+        }
         Sleep(80 + 60 * attempt);
     }
     if (!result.ok)
